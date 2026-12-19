@@ -1,0 +1,203 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'biguncwahajsabri@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidScope(val) {
+      return val is string && (val == 'people' || val == 'server' || val == 'global');
+    }
+
+    function isValidAnnouncementScope(val) {
+      return val is string && (val == 'global' || val == 'server');
+    }
+
+    function isValidAdminWorldDoc(data) {
+      return data.keys().hasAll([
+          'adminAbuseTreadmillSpawned',
+          'adminAbuseTreadmillScope',
+          'winBoostMult',
+          'winBoostScope',
+          'winBoostEndsAt',
+          'luckBoostMult',
+          'luckBoostScope',
+          'luckBoostEndsAt',
+          'activeEventId',
+          'activeEventScope',
+          'activeEventEndsAt',
+          'announcementScope',
+          'announcementTitle',
+          'announcementMessage',
+          'announcementAuthor',
+          'announcementExpiresAt',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'adminAbuseTreadmillSpawned',
+          'adminAbuseTreadmillScope',
+          'adminAbuseTreadmillBy',
+          'winBoostMult',
+          'winBoostScope',
+          'winBoostEndsAt',
+          'luckBoostMult',
+          'luckBoostScope',
+          'luckBoostEndsAt',
+          'activeEventId',
+          'activeEventScope',
+          'activeEventEndsAt',
+          'announcementScope',
+          'announcementTitle',
+          'announcementMessage',
+          'announcementAuthor',
+          'announcementExpiresAt',
+          'countdownId',
+          'countdownKind',
+          'countdownScope',
+          'countdownTitle',
+          'countdownDescription',
+          'countdownDurationSec',
+          'countdownStartsAt',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        data.adminAbuseTreadmillSpawned is bool &&
+        isValidScope(data.adminAbuseTreadmillScope) &&
+        (!('adminAbuseTreadmillBy' in data) || (data.adminAbuseTreadmillBy is string && data.adminAbuseTreadmillBy.size() <= 40)) &&
+        data.winBoostMult is number && data.winBoostMult >= 1 && data.winBoostMult <= 1000000000 &&
+        isValidScope(data.winBoostScope) &&
+        data.winBoostEndsAt is number && data.winBoostEndsAt >= 0 &&
+        data.luckBoostMult is number && data.luckBoostMult >= 1 && data.luckBoostMult <= 1000000000 &&
+        isValidScope(data.luckBoostScope) &&
+        data.luckBoostEndsAt is number && data.luckBoostEndsAt >= 0 &&
+        data.activeEventId is string && data.activeEventId.size() <= 40 &&
+        isValidScope(data.activeEventScope) &&
+        data.activeEventEndsAt is number && data.activeEventEndsAt >= 0 &&
+        isValidAnnouncementScope(data.announcementScope) &&
+        data.announcementTitle is string && data.announcementTitle.size() <= 64 &&
+        data.announcementMessage is string && data.announcementMessage.size() <= 200 &&
+        data.announcementAuthor is string && data.announcementAuthor.size() <= 40 &&
+        data.announcementExpiresAt is number && data.announcementExpiresAt >= 0 &&
+        (!('countdownId' in data) || (data.countdownId is string && data.countdownId.size() <= 64)) &&
+        (!('countdownKind' in data) || (data.countdownKind is string && data.countdownKind.size() <= 40)) &&
+        (!('countdownScope' in data) || isValidScope(data.countdownScope)) &&
+        (!('countdownTitle' in data) || (data.countdownTitle is string && data.countdownTitle.size() <= 80)) &&
+        (!('countdownDescription' in data) || (data.countdownDescription is string && data.countdownDescription.size() <= 180)) &&
+        (!('countdownDurationSec' in data) || (data.countdownDurationSec is number && data.countdownDurationSec >= 0 && data.countdownDurationSec <= 3600)) &&
+        (!('countdownStartsAt' in data) || (data.countdownStartsAt is number && data.countdownStartsAt >= 0)) &&
+        isValidId(data.updatedByUid) &&
+        data.updatedByUid == request.auth.uid &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidUserDoc(data) {
+      return data.keys().hasAll(['uid', 'playerName', 'topSpeed', 'totalWinsEarned', 'rebirths', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'playerName', 'topSpeed', 'totalWinsEarned', 'rebirths', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 32 &&
+        data.topSpeed is number && data.topSpeed >= 0 &&
+        data.totalWinsEarned is number && data.totalWinsEarned >= 0 &&
+        data.rebirths is number && data.rebirths >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // Connection test sentinel
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Global Admin-controlled World State (Announcements, Events, Win X, Luck, 2M Treadmill)
+    match /admin_state/{docId} {
+      allow get: if isValidId(docId);
+      allow create: if isOwnerAdmin() &&
+        isValidId(docId) &&
+        isValidAdminWorldDoc(incoming());
+      allow update: if isOwnerAdmin() &&
+        isValidId(docId) &&
+        isValidAdminWorldDoc(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'adminAbuseTreadmillSpawned',
+          'adminAbuseTreadmillScope',
+          'adminAbuseTreadmillBy',
+          'winBoostMult',
+          'winBoostScope',
+          'winBoostEndsAt',
+          'luckBoostMult',
+          'luckBoostScope',
+          'luckBoostEndsAt',
+          'activeEventId',
+          'activeEventScope',
+          'activeEventEndsAt',
+          'announcementScope',
+          'announcementTitle',
+          'announcementMessage',
+          'announcementAuthor',
+          'announcementExpiresAt',
+          'countdownId',
+          'countdownKind',
+          'countdownScope',
+          'countdownTitle',
+          'countdownDescription',
+          'countdownDurationSec',
+          'countdownStartsAt',
+          'updatedByUid',
+          'updatedAt'
+        ]);
+      allow delete: if isOwnerAdmin() && isValidId(docId);
+    }
+
+    // Private per-user progress summary
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isOwnerAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserDoc(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        (request.auth.uid == userId || isOwnerAdmin()) &&
+        isValidUserDoc(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'playerName',
+          'topSpeed',
+          'totalWinsEarned',
+          'rebirths',
+          'updatedAt'
+        ]);
+      allow delete: if isOwnerAdmin() && isValidId(userId);
+    }
+  }
+}

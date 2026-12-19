@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "AdminWorldStateDoc": {
+      "title": "AdminWorldStateDoc",
+      "description": "Global admin-controlled game world state including announcements, active events, Win X, Luck boost, and Admin Abuse Treadmill spawn state.",
+      "type": "object",
+      "properties": {
+        "adminAbuseTreadmillSpawned": {
+          "type": "boolean",
+          "description": "Whether the 2M Admin Abuse Treadmill is currently spawned."
+        },
+        "adminAbuseTreadmillScope": {
+          "type": "string",
+          "enum": ["people", "server", "global"],
+          "description": "Target scope for the spawned Admin Abuse Treadmill."
+        },
+        "adminAbuseTreadmillBy": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Display name of the verified admin who spawned the treadmill."
+        },
+        "winBoostMult": {
+          "type": "number",
+          "description": "Active Win X multiplier value."
+        },
+        "winBoostScope": {
+          "type": "string",
+          "enum": ["people", "server", "global"]
+        },
+        "winBoostEndsAt": {
+          "type": "number",
+          "description": "Unix epoch ms when the Win X boost ends."
+        },
+        "luckBoostMult": {
+          "type": "number",
+          "description": "Active Luck multiplier value (e.g. 1000000)."
+        },
+        "luckBoostScope": {
+          "type": "string",
+          "enum": ["people", "server", "global"]
+        },
+        "luckBoostEndsAt": {
+          "type": "number",
+          "description": "Unix epoch ms when the Luck boost ends."
+        },
+        "activeEventId": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Currently active admin event identifier or empty string."
+        },
+        "activeEventScope": {
+          "type": "string",
+          "enum": ["people", "server", "global"]
+        },
+        "activeEventEndsAt": {
+          "type": "number",
+          "description": "Unix epoch ms when the active event ends."
+        },
+        "announcementScope": {
+          "type": "string",
+          "enum": ["global", "server"]
+        },
+        "announcementTitle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "announcementMessage": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "announcementAuthor": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "announcementExpiresAt": {
+          "type": "number"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "adminAbuseTreadmillSpawned",
+        "adminAbuseTreadmillScope",
+        "winBoostMult",
+        "winBoostEndsAt",
+        "luckBoostMult",
+        "luckBoostEndsAt",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "UserProfileDoc": {
+      "title": "UserProfileDoc",
+      "description": "Signed-in player progression summary strictly scoped to the user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "topSpeed": {
+          "type": "number"
+        },
+        "totalWinsEarned": {
+          "type": "number"
+        },
+        "rebirths": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "playerName", "topSpeed", "totalWinsEarned", "rebirths", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admin_state/{docId}": {
+      "schema": {
+        "$ref": "#/entities/AdminWorldStateDoc"
+      },
+      "description": "Global admin state document (/admin_state/global) readable by players and writable strictly by verified owner biguncwahajsabri@gmail.com."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfileDoc"
+      },
+      "description": "Private signed-in player progress summary writable and readable only by the owning user."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "+1 Keyboard Escape",
+  "description": "A Roblox-inspired 3D simulator and keyboard obby game where every step gives +1 Speed across giant RGB mechanical keys, obstacle stages, worlds, pets, shops, and rebirths.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
